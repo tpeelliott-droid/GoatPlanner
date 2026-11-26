@@ -10,7 +10,6 @@ interface ImportMetaEnv {
   readonly VITE_FIREBASE_APP_ID: string;
   readonly VITE_FIREBASE_VAPID_KEY: string;
   readonly VITE_USE_FIREBASE_EMULATORS: string;
-  readonly VITE_FUNCTIONS_BASE_URL: string;
 }
 
 interface ImportMeta {

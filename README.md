@@ -4,8 +4,8 @@ An installable phone app (PWA) that centralises The Goat Track's content plannin
 calendar for recordings, publish dates and events; one idea bank across podcast, video, article
 and Instagram; a lightweight partner CRM; and a personal task list. Built from the [v1 PRD](.).
 
-Stack: **React 19 + TypeScript + Vite**, **Firebase** (Auth, Firestore, Storage, Cloud Messaging,
-Cloud Functions), Tailwind CSS v4, `vite-plugin-pwa`.
+Stack: **React 19 + TypeScript + Vite**, **Firebase** (Auth, Firestore, Storage), a small
+**Vercel Serverless Function** for the iCal feed, Tailwind CSS v4, `vite-plugin-pwa`.
 
 ## What's implemented
 
@@ -26,8 +26,10 @@ Cloud Functions), Tailwind CSS v4, `vite-plugin-pwa`.
 - **Welcome quote card** — shuffled Gary Player quotes, offline, skipped on notification deep links.
 - **PWA** — installable, offline-capable (Firestore persistence + app-shell precache), goat-mark
   icon set, manifest.
-- Firestore/Storage security rules, composite indexes, and Cloud Functions for the iCal feed and
-  push notifications (assignment pushes, recording reminders, 07:00 daily digest).
+- Firestore/Storage security rules and composite indexes. The iCal feed runs as a Vercel
+  Serverless Function (`api/ical.ts`); push notifications (assignment pushes, recording
+  reminders, 07:00 daily digest) are written as Firebase Cloud Functions in `functions/` but not
+  currently deployed.
 
 **Known simplifications** (fast follow-ups, not full PRD-parity yet):
 - Pipeline board stage changes are tap-based (no drag-and-drop between columns yet).
@@ -70,19 +72,28 @@ firebase use --add              # pick your project
 firebase deploy --only firestore:rules,firestore:indexes,storage
 ```
 
-### 4. Deploy Cloud Functions (iCal feed + push notifications)
+### 4. The iCal feed (Settings → Calendar sync)
 
-```bash
-cd functions
-npm install
-npm run deploy
+The private per-user calendar-subscription feed runs as a **Vercel Serverless Function**
+(`api/ical.ts`) rather than a Firebase Cloud Function — the app is hosted on Vercel already, and
+this avoids needing Firebase's paid Blaze plan just for one read-only endpoint.
+
+To enable it, set one env var on the **Vercel project** (Project settings → Environment
+Variables, not your local `.env`):
+
+```
+FIREBASE_SERVICE_ACCOUNT_BASE64=<base64 of your service account JSON>
 ```
 
-This deploys `icalFeed` (the read-only calendar export), `onTaskAssigned` (push on assignment),
-`eventReminders` (runs every 15 minutes, pushes recording/event reminders at their configured
-offsets), and `morningDigest` (daily 07:00 SAST push of what's due today). Set
-`VITE_FUNCTIONS_BASE_URL` in `.env` if your functions aren't in `us-central1` (the app otherwise
-derives `https://us-central1-<project-id>.cloudfunctions.net`).
+Get the JSON from Firebase console → Project settings → Service accounts → Generate new private
+key, then base64-encode the whole file to a single line, e.g. `base64 -i service-account.json |
+tr -d '\n'`. Base64 avoids newline-escaping problems with the key's `private_key` field in
+Vercel's env var UI. Nothing else to deploy — it ships with the next `vercel deploy` alongside the
+rest of the app.
+
+The `functions/` directory (push notifications: assignment pushes, recording reminders, daily
+digest) is unused for now — it would need Firebase's Blaze plan to deploy, so it's left as-is
+for a future pass rather than deployed.
 
 ### 5. Build and deploy the app (Firebase Hosting, or any static host)
 
@@ -124,7 +135,8 @@ src/
     quickcapture/ Floating + menu: new idea/event/contact/voice note
     settings/     Profile, notifications, calendar sync, team/invites
     common/       Design-system primitives (chips, pills, cards, buttons, sheets, forms)
-functions/        Firebase Cloud Functions (iCal feed, push notifications)
+api/              Vercel Serverless Functions (iCal feed — see "4. The iCal feed" above)
+functions/        Firebase Cloud Functions (push notifications) — written but not deployed
 firestore.rules, firestore.indexes.json, storage.rules, firebase.json
 ```
 

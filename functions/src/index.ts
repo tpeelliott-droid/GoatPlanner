@@ -1,43 +1,17 @@
 import { initializeApp } from "firebase-admin/app";
 import { getFirestore, Timestamp } from "firebase-admin/firestore";
 import { getMessaging } from "firebase-admin/messaging";
-import { onRequest } from "firebase-functions/v2/https";
 import { onSchedule } from "firebase-functions/v2/scheduler";
 import { onDocumentUpdated } from "firebase-functions/v2/firestore";
-import { buildIcsFeed } from "./ical.js";
 
 initializeApp();
 const db = getFirestore();
 const messaging = getMessaging();
 
-/**
- * Private per-user iCal feed (read-only, one-way export). The token is just an
- * unguessable id embedded in the URL — see users/{uid}.icalToken — so this
- * looks up the user by token rather than trusting a uid directly.
- */
-export const icalFeed = onRequest({ cors: true }, async (req, res) => {
-  const token = req.query.token as string | undefined;
-  if (!token) {
-    res.status(400).send("Missing token");
-    return;
-  }
-
-  const userSnap = await db.collection("users").where("icalToken", "==", token).limit(1).get();
-  if (userSnap.empty) {
-    res.status(404).send("Feed not found");
-    return;
-  }
-
-  const eventsSnap = await db.collection("events").where("deletedAt", "==", null).get();
-  const events = eventsSnap.docs
-    .map((d) => ({ id: d.id, ...d.data() }))
-    .filter((e: any) => e.status !== "cancelled") as any[];
-
-  const ics = buildIcsFeed(events, "Goat Track Planner");
-  res.set("Content-Type", "text/calendar; charset=utf-8");
-  res.set("Cache-Control", "public, max-age=3600");
-  res.send(ics);
-});
+// The iCal feed moved to api/ical.ts (a Vercel Serverless Function) — see the
+// project README's "The iCal feed" section for why. These push-notification
+// functions are written but not currently deployed (would need Firebase's
+// Blaze plan).
 
 async function pushToUser(userId: string, notification: { title: string; body: string; url?: string }) {
   const userSnap = await db.collection("users").doc(userId).get();

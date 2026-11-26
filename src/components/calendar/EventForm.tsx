@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { format } from "date-fns";
+import { Timestamp } from "firebase/firestore";
 import Sheet from "../common/Sheet";
 import Button from "../common/Button";
 import { Field, TextArea, TextInput } from "../common/FormField";
@@ -47,6 +48,7 @@ export default function EventForm({
   presetIdeaId,
   presetIdeaTitle,
   presetFormats,
+  presetType,
   onSaved,
 }: {
   onClose: () => void;
@@ -55,21 +57,23 @@ export default function EventForm({
   presetIdeaId?: string;
   presetIdeaTitle?: string;
   presetFormats?: Format[];
+  presetType?: EventType;
   onSaved?: (id: string) => void;
 }) {
   const profile = useAuthStore((s) => s.profile);
   const { data: users } = useUsers();
   const { data: events } = useEvents();
 
+  const initialType = existing?.type ?? presetType ?? "recording";
   const start0 = existing ? existing.start.toDate() : initialDate ?? new Date();
   const end0 = existing
     ? existing.end.toDate()
-    : new Date(start0.getTime() + DEFAULT_DURATION_MIN.meeting * 60000);
+    : new Date(start0.getTime() + DEFAULT_DURATION_MIN[initialType] * 60000);
 
   const [title, setTitle] = useState(existing?.title ?? presetIdeaTitle ?? "");
-  const [type, setType] = useState<EventType>(existing?.type ?? "recording");
+  const [type, setType] = useState<EventType>(initialType);
   const [formats, setFormats] = useState<Format[]>(existing?.formats ?? presetFormats ?? []);
-  const [allDay, setAllDay] = useState(existing?.allDay ?? false);
+  const [allDay, setAllDay] = useState(existing?.allDay ?? DEFAULT_DURATION_MIN[initialType] === 0);
   const [startDate, setStartDate] = useState(toDateStr(start0));
   const [startTime, setStartTime] = useState(toTimeStr(start0));
   const [endDate, setEndDate] = useState(toDateStr(end0));
@@ -122,7 +126,17 @@ export default function EventForm({
       if (existing) {
         await updateEvent(
           existing.id,
-          { title: title.trim(), type, formats, allDay, location, notes, attendeeIds },
+          {
+            title: title.trim(),
+            type,
+            formats,
+            allDay,
+            start: Timestamp.fromDate(startDateTime),
+            end: Timestamp.fromDate(endDateTime),
+            location,
+            notes,
+            attendeeIds,
+          },
           { id: profile.id, initials: profile.initials },
           "updated the event",
           title.trim(),

@@ -8,7 +8,7 @@ import TeamSection from "./TeamSection";
 import { useAuthStore } from "../../store/useAuthStore";
 import { signOut, suggestInitials } from "../../firebase/auth";
 import { regenerateIcalToken, updateUser } from "../../hooks/useUsers";
-import { icalFeedUrl } from "../../utils/functionsUrl";
+import { icalFeedUrl } from "../../utils/icalFeedUrl";
 import { requestPushPermission } from "../../firebase/messaging";
 import { app } from "../../firebase/config";
 
